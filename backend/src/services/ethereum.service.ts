@@ -13,11 +13,12 @@ interface WhaleTransaction {
 }
 
 export class EthereumService {
-  private alchemy: Alchemy;
+  private alchemy: Alchemy | null = null;
   private wsService: WebSocketService;
   private whaleThreshold: number;
   private ethPriceUsd: number = 0;
   private processedTxs: Set<string> = new Set();
+  public readonly enabled: boolean;
   private stats = {
     blocksProcessed: 0,
     whalesDetected: 0,
@@ -31,8 +32,16 @@ export class EthereumService {
     );
 
     const apiKey = process.env.ALCHEMY_API_KEY;
+    this.enabled = Boolean(apiKey);
+
     if (!apiKey) {
-      throw new Error("❌ ALCHEMY_API_KEY not found in environment");
+      console.warn(
+        "⚠️  ALCHEMY_API_KEY not set — Ethereum monitoring is disabled."
+      );
+      console.warn(
+        "   Get a free key at https://dashboard.alchemy.com/ and set it in backend/.env"
+      );
+      return;
     }
 
     this.alchemy = new Alchemy({
@@ -44,7 +53,17 @@ export class EthereumService {
     console.log(`🐋 Whale threshold: ${this.whaleThreshold} ETH`);
   }
 
+  /** Confirms the Alchemy API key is valid and returns the latest block number. */
+  public async testConnection(): Promise<number> {
+    if (!this.alchemy) {
+      throw new Error("Ethereum service is disabled (no ALCHEMY_API_KEY)");
+    }
+    return this.alchemy.core.getBlockNumber();
+  }
+
   async start() {
+    if (!this.alchemy) return;
+
     console.log("👂 Starting Ethereum monitoring...");
 
     // Update ETH price
@@ -53,7 +72,7 @@ export class EthereumService {
 
     // Listen to new blocks
     console.log("🔗 Setting up block listener...");
-    
+
     this.alchemy.ws.on("block", async (blockNumber: number) => {
       console.log(`\n📦 NEW BLOCK: ${blockNumber}`);
       await this.processBlock(blockNumber);
@@ -63,7 +82,7 @@ export class EthereumService {
     const latestBlock = await this.alchemy.core.getBlockNumber();
     console.log(`✅ Connected to Ethereum! Latest block: ${latestBlock}`);
     console.log("✅ Monitoring active!");
-    
+
     // Process current block immediately
     await this.processBlock(latestBlock);
   }
@@ -83,9 +102,11 @@ export class EthereumService {
   }
 
   private async processBlock(blockNumber: number) {
+    if (!this.alchemy) return;
+
     try {
       console.log(`⏳ Fetching block ${blockNumber}...`);
-      
+
       const blockWithTxs = await this.alchemy.core.getBlockWithTransactions(
         blockNumber
       );
@@ -171,6 +192,7 @@ export class EthereumService {
   public getStats() {
     return {
       ...this.stats,
+      enabled: this.enabled,
       ethPrice: this.ethPriceUsd,
       whaleThreshold: this.whaleThreshold,
       connectedClients: this.wsService.getConnectedClientsCount(),

@@ -1,31 +1,5 @@
-# ===========================
-# ÉTAPE 1 : BUILD
-# ===========================
-FROM node:20-alpine AS builder
-
-WORKDIR /app
-
-COPY package*.json ./
-RUN npm ci
-
-COPY . .
-RUN npm run build
-
-# ===========================
-# ÉTAPE 2 : NGINX
-# ===========================
-FROM nginx:alpine
-
-# Copier les fichiers buildés
-COPY --from=builder /app/dist /usr/share/nginx/html
-
-# Configuration Nginx
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
 # frontend/Dockerfile
+# Dev image: docker-compose mounts ./frontend over /app and runs Vite with hot reload.
 FROM node:20-alpine
 
 WORKDIR /app

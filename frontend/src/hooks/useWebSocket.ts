@@ -1,81 +1,42 @@
-import { useEffect, useState } from 'react';
-import { io, Socket } from 'socket.io-client';
+import { useEffect, useRef, useState } from "react";
+import { io, Socket } from "socket.io-client";
+import { config } from "../lib/config";
+import type { Transaction } from "../types";
 
-interface Transaction {
-  hash: string;
-  blockNumber: number;
-  from: string;
-  to: string;
-  valueEth: number;
-  valueUsd?: number;
-  timestamp: number;
-}
+type ConnectionState = "connecting" | "connected" | "disconnected";
 
 export const useWebSocket = (url: string) => {
-  const [socket, setSocket] = useState<Socket | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
+  const socketRef = useRef<Socket | null>(null);
+  const [connectionState, setConnectionState] =
+    useState<ConnectionState>("connecting");
   const [connectedClients, setConnectedClients] = useState(0);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
   useEffect(() => {
-    console.log('🔌 Initializing WebSocket connection to:', url);
+    const socket = io(url, {
+      transports: ["websocket", "polling"],
+      reconnectionAttempts: config.maxReconnectAttempts,
+      reconnectionDelay: config.reconnectDelay,
+    });
+    socketRef.current = socket;
 
-    const socketInstance = io(url, {
-      transports: ['websocket', 'polling'],
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000
+    socket.on("connect", () => setConnectionState("connected"));
+    socket.on("disconnect", () => setConnectionState("disconnected"));
+    socket.io.on("reconnect_attempt", () => setConnectionState("connecting"));
+
+    socket.on("clients:count", (count: number) => setConnectedClients(count));
+
+    socket.on("whale:transaction", (transaction: Transaction) => {
+      if ((transaction.valueUsd ?? 0) < config.minDisplayUsd) return;
+      setTransactions((prev) =>
+        [transaction, ...prev].slice(0, config.feedLength)
+      );
     });
 
-    // Connection
-    socketInstance.on('connect', () => {
-      console.log('✅ WebSocket connected!', socketInstance.id);
-      setIsConnected(true);
-    });
-
-    // Disconnection
-    socketInstance.on('disconnect', () => {
-      console.log('❌ WebSocket disconnected');
-      setIsConnected(false);
-    });
-
-    // Clients count
-    socketInstance.on('clients:count', (count: number) => {
-      console.log('👥 Connected clients:', count);
-      setConnectedClients(count);
-    });
-
-    // Whale transactions
-    socketInstance.on('whale:transaction', (transaction: Transaction) => {
-      console.log('🐋 New whale transaction:', transaction);
-      setTransactions((prev) => [transaction, ...prev].slice(0, 10)); // Garder les 10 dernières
-    });
-
-    // Pong response
-    socketInstance.on('pong', (data) => {
-      console.log('🏓 Pong received:', data);
-    });
-
-    setSocket(socketInstance);
-
-    // Cleanup on unmount
     return () => {
-      console.log('🔌 Cleaning up WebSocket connection');
-      socketInstance.disconnect();
+      socket.disconnect();
     };
   }, [url]);
 
-  const sendPing = () => {
-    if (socket) {
-      console.log('🏓 Sending ping...');
-      socket.emit('ping');
-    }
-  };
-
-  return {
-    socket,
-    isConnected,
-    connectedClients,
-    transactions,
-    sendPing
-  };
+  return { connectionState, connectedClients, transactions };
 };

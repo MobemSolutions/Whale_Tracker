@@ -1,6 +1,9 @@
 {
   "name": "whale-tracker-backend",
   "version": "1.0.0",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "ts-node src/index.ts",
     "build": "tsc",

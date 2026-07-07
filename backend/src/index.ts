@@ -61,11 +61,14 @@ server.listen(PORT, async () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
   console.log(`📊 Health check: http://localhost:${PORT}/health`);
 
-  // Start Ethereum monitoring
+  if (!ethService.enabled) {
+    console.warn("⚠️  Ethereum monitoring is disabled — set ALCHEMY_API_KEY to enable it.");
+    return;
+  }
+
   try {
-    // Test Alchemy connection
     console.log("🧪 Testing Alchemy connection...");
-    const testBlock = await ethService["alchemy"].core.getBlockNumber();
+    const testBlock = await ethService.testConnection();
     console.log(`✅ Alchemy works! Latest block: ${testBlock}`);
     await ethService.start();
   } catch (error) {

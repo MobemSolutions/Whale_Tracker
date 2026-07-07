@@ -5,16 +5,16 @@ services:
     container_name: whale_tracker_db
     restart: always
     environment:
-      POSTGRES_DB: whale_tracker
-      POSTGRES_USER: whale_user
-      POSTGRES_PASSWORD: whale_password
+      POSTGRES_DB: ${POSTGRES_DB:-whale_tracker}
+      POSTGRES_USER: ${POSTGRES_USER:-whale_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-whale_password}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U whale_user -d whale_tracker"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-whale_user} -d ${POSTGRES_DB:-whale_tracker}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -25,7 +25,7 @@ services:
     container_name: whale_tracker_redis
     restart: always
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
@@ -43,13 +43,15 @@ services:
     container_name: whale_tracker_backend
     restart: always
     ports:
-      - "3000:3000"
+      - "${BACKEND_PORT:-3000}:3000"
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
-      DATABASE_URL: postgresql://whale_user:whale_password@postgres:5432/whale_tracker
+      DATABASE_URL: postgresql://${POSTGRES_USER:-whale_user}:${POSTGRES_PASSWORD:-whale_password}@postgres:5432/${POSTGRES_DB:-whale_tracker}
       REDIS_URL: redis://redis:6379
-      CORS_ORIGIN: http://localhost:5173
+      CORS_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      ALCHEMY_API_KEY: ${ALCHEMY_API_KEY}
+      WHALE_THRESHOLD_ETH: ${WHALE_THRESHOLD_ETH:-100}
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,9 +69,9 @@ services:
     container_name: whale_tracker_frontend
     restart: always
     ports:
-      - "5173:5173"
+      - "${FRONTEND_PORT:-5173}:5173"
     environment:
-      VITE_API_URL: http://localhost:3000
+      VITE_API_URL: http://localhost:${BACKEND_PORT:-3000}
     depends_on:
       - backend
     volumes:
