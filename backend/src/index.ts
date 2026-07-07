@@ -18,6 +18,7 @@ app.use(express.json());
 // Initialize services
 const wsService = new WebSocketService(server);
 const ethService = new EthereumService(wsService);
+wsService.setStatsProvider(() => ethService.getStats());
 
 // Routes
 app.get("/health", (req, res) => {
@@ -60,6 +61,13 @@ const PORT = process.env.PORT || 3000;
 server.listen(PORT, async () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
   console.log(`📊 Health check: http://localhost:${PORT}/health`);
+
+  // Push stats over the WebSocket on an interval, so the frontend never
+  // depends on a separate REST call (ad blockers routinely block plain
+  // fetch() calls to things like "/health" while leaving the WebSocket alone).
+  setInterval(() => {
+    wsService.broadcastStats(ethService.getStats());
+  }, 5000);
 
   if (!ethService.enabled) {
     console.warn("⚠️  Ethereum monitoring is disabled — set ALCHEMY_API_KEY to enable it.");

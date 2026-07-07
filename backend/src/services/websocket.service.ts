@@ -16,6 +16,7 @@ console.log();
 export class WebSocketService {
   private io: Server;
   private connectedClients: Set<string> = new Set();
+  private statsProvider: (() => unknown) | null = null;
 
   constructor(httpServer: HttpServer) {
     this.io = new Server(httpServer, {
@@ -37,6 +38,11 @@ export class WebSocketService {
 
       // Envoyer le nombre de clients connectés à tous
       this.broadcastClientsCount();
+
+      // Give the new client an immediate snapshot instead of waiting for the next broadcast
+      if (this.statsProvider) {
+        socket.emit("stats:update", this.statsProvider());
+      }
 
       // Test ping/pong
       socket.on('ping', () => {
@@ -65,6 +71,14 @@ export class WebSocketService {
   public broadcastWhaleTransaction(transaction: Transaction) {
     console.log(`🐋 Broadcasting whale transaction: ${transaction.hash}`);
     this.io.emit('whale:transaction', transaction);
+  }
+
+  public setStatsProvider(provider: () => unknown) {
+    this.statsProvider = provider;
+  }
+
+  public broadcastStats(stats: unknown) {
+    this.io.emit('stats:update', stats);
   }
 
   public getConnectedClientsCount(): number {

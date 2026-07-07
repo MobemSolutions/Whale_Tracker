@@ -8,17 +8,12 @@ export interface Transaction {
   timestamp: number;
 }
 
-export interface HealthStats {
-  status: string;
-  timestamp: string;
-  websocket: { connectedClients: number };
-  ethereum: {
-    enabled: boolean;
-    blocksProcessed: number;
-    whalesDetected: number;
-    totalVolume: number;
-    ethPrice: number;
-    whaleThreshold: number;
-    connectedClients: number;
-  };
+export interface Stats {
+  enabled: boolean;
+  blocksProcessed: number;
+  whalesDetected: number;
+  totalVolume: number;
+  ethPrice: number;
+  whaleThreshold: number;
+  connectedClients: number;
 }

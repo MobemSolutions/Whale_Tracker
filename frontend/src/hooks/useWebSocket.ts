@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { config } from "../lib/config";
-import type { Transaction } from "../types";
+import type { Stats, Transaction } from "../types";
 
 type ConnectionState = "connecting" | "connected" | "disconnected";
 
@@ -11,6 +11,7 @@ export const useWebSocket = (url: string) => {
     useState<ConnectionState>("connecting");
   const [connectedClients, setConnectedClients] = useState(0);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
     const socket = io(url, {
@@ -25,6 +26,7 @@ export const useWebSocket = (url: string) => {
     socket.io.on("reconnect_attempt", () => setConnectionState("connecting"));
 
     socket.on("clients:count", (count: number) => setConnectedClients(count));
+    socket.on("stats:update", (nextStats: Stats) => setStats(nextStats));
 
     socket.on("whale:transaction", (transaction: Transaction) => {
       if ((transaction.valueUsd ?? 0) < config.minDisplayUsd) return;
@@ -38,5 +40,5 @@ export const useWebSocket = (url: string) => {
     };
   }, [url]);
 
-  return { connectionState, connectedClients, transactions };
+  return { connectionState, connectedClients, transactions, stats };
 };

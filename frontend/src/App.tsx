@@ -4,14 +4,11 @@ import { StatsBar } from "./components/StatsBar";
 import { TransactionFeed } from "./components/TransactionFeed";
 import { SidePanel } from "./components/SidePanel";
 import { useWebSocket } from "./hooks/useWebSocket";
-import { useHealth } from "./hooks/useHealth";
 import { config } from "./lib/config";
 
 function App() {
-  const { connectionState, connectedClients, transactions } = useWebSocket(
-    config.apiUrl
-  );
-  const health = useHealth(config.apiUrl);
+  const { connectionState, connectedClients, transactions, stats } =
+    useWebSocket(config.apiUrl);
 
   useEffect(() => {
     document.title = config.appName;
@@ -23,11 +20,11 @@ function App() {
         connectionState={connectionState}
         connectedClients={connectedClients}
       />
-      <StatsBar health={health} />
+      <StatsBar stats={stats} />
       <main className="app-main">
         <TransactionFeed
           transactions={transactions}
-          monitoringEnabled={health?.ethereum.enabled ?? true}
+          monitoringEnabled={stats?.enabled ?? true}
         />
         <SidePanel />
       </main>
